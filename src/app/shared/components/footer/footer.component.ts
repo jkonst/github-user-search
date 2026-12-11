@@ -1,22 +1,15 @@
-import { Component, OnInit } from '@angular/core';
-import { DomSanitizer } from '@angular/platform-browser';
+import { DatePipe } from '@angular/common';
+import { Component } from '@angular/core';
 
 @Component({
   selector: 'app-footer',
+  imports: [DatePipe],
   templateUrl: './footer.component.html',
-  styleUrls: ['./footer.component.css']
+  styleUrl: './footer.component.css',
 })
-export class FooterComponent implements OnInit {
-
-  copyright = 'Copyright';
-  author = 'jkonst';
-  gitUrl = 'https://github.com/jkonst';
-
-  dateTime = new Date();
-
-  constructor(public sanitizer: DomSanitizer) { }
-
-  ngOnInit(): void {
-  }
-
+export class FooterComponent {
+  readonly copyright = 'Copyright';
+  readonly author = 'jkonst';
+  readonly gitUrl = 'https://github.com/jkonst';
+  readonly dateTime = new Date();
 }

@@ -1,3 +1,3 @@
-export class GitHubUser {
-    login: string;
+export interface GitHubUser {
+  login: string;
 }

@@ -1,51 +1,80 @@
-import { Injectable } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
-import { Observable, BehaviorSubject } from 'rxjs';
-import { map } from 'rxjs/operators';
-import { GitHubUser } from '../../models/user';
+import { Injectable, inject } from '@angular/core';
+import { BehaviorSubject, Observable, map } from 'rxjs';
 import { PageResult } from '../../models/pageResults';
+import { GitHubUser } from '../../models/user';
 import { UserProfileService } from '../user-profile/user-profile.service';
 
-@Injectable({
-  providedIn: 'root',
-})
+export const PAGE_SIZE = 3;
+const SEARCH_URL = 'https://api.github.com/search/users';
+
+interface SearchUsersResponse {
+  total_count: number;
+  items: { login: string }[];
+}
+
+export type LinkRels = Partial<Record<'next' | 'prev' | 'first' | 'last', string>> &
+  Record<string, string>;
+
+const emptyResult = (): PageResult => ({ users: [], searchTerm: '', totalResults: 0, index: 0 });
+
+/** Parses a GitHub `Link` header into a `rel -> url` map. */
+export function parseLinkHeader(header: string | null | undefined): LinkRels {
+  const links: LinkRels = {};
+  if (!header) {
+    return links;
+  }
+  for (const part of header.split(',')) {
+    const match = /<([^>]*)>\s*;\s*rel="([^"]+)"/.exec(part);
+    if (match) {
+      links[match[2]] = match[1];
+    }
+  }
+  return links;
+}
+
+/** Derives the 1-based current page from the `next`/`prev` links. Defaults to 1. */
+export function findCurrentPageIdx(links: LinkRels): number {
+  const pageOf = (url: string) => Number(new URL(url).searchParams.get('page'));
+  if (links.next) {
+    return pageOf(links.next) - 1;
+  }
+  if (links.prev) {
+    return pageOf(links.prev) + 1;
+  }
+  return 1;
+}
+
+@Injectable({ providedIn: 'root' })
 export class UserSearchService {
-  private pageResultSubject = new BehaviorSubject<PageResult>({
-    users: [],
-    searchTerm: '',
-    totalResults: 0,
-    index: 0,
-  });
-  pageResult$: Observable<PageResult> = this.pageResultSubject.asObservable();
+  private readonly http = inject(HttpClient);
+  private readonly userProfileService = inject(UserProfileService);
 
-  private resultsCache: { [key: string]: PageResult };
+  private readonly pageResultSubject = new BehaviorSubject<PageResult>(emptyResult());
+  readonly pageResult$: Observable<PageResult> = this.pageResultSubject.asObservable();
 
-  constructor(private http: HttpClient, private userProfileService: UserProfileService) {
+  private resultsCache: Record<string, PageResult> = {};
+
+  init(): void {
     this.clearCache();
+    this.pageResultSubject.next(emptyResult());
   }
 
-  init() {
-    this.clearCache();
-    this.pageResultSubject.next({
-      users: [],
-      searchTerm: '',
-      totalResults: 0,
-      index: 0
-    });
-  }
-
-  search(term: string, pageParam?: string) {
-    const pageNo = !pageParam || pageParam === '' ? '1' : pageParam;
-    const baseUrl = `https://api.github.com/search/users?q=${term}&per_page=3&page=${pageNo}`;
-    if (this.existsInCache(term, baseUrl)) {
-      this.pageResultSubject.next(this.resultsCache[baseUrl]);
+  search(term: string, page = 1): void {
+    const url = this.buildUrl(term, page);
+    if (this.existsInCache(term, url)) {
+      this.pageResultSubject.next(this.resultsCache[url]);
     } else {
-      this.makeRequest(term, baseUrl);
+      this.makeRequest(term, url);
     }
   }
 
+  buildUrl(term: string, page: number): string {
+    return `${SEARCH_URL}?q=${encodeURIComponent(term)}&per_page=${PAGE_SIZE}&page=${page}`;
+  }
+
   private existsInCache(term: string, url: string): boolean {
-    // clear cache when searching different terms
+    // clear caches when searching a different term
     if (!this.resultsCache[url] && !this.cacheContainsTerm(term)) {
       this.clearCache();
       this.userProfileService.clearCache();
@@ -54,84 +83,36 @@ export class UserSearchService {
   }
 
   private cacheContainsTerm(term: string): boolean {
-    const searchParam = `q=${term}`;
-    return Object.keys(this.resultsCache).filter(k => k.indexOf(searchParam) > -1).length > 0;
+    const searchParam = `?q=${encodeURIComponent(term)}&`;
+    return Object.keys(this.resultsCache).some((k) => k.includes(searchParam));
   }
 
-  private makeRequest(term: string, url: string) {
+  private makeRequest(term: string, url: string): void {
     this.http
-    .get(url, {
-      observe: 'response',
-    })
-    .pipe(
-      map((res) => {
-        const totalCount = res['body']['total_count'];
-        const link =
-        totalCount > 0 && res.headers.get('Link')
-        ? this.parseLinkHeader(res.headers.get('Link'))
-        : '';
-        const items = res['body']['items'].map((i) =>
-        this.constructGithubUser(i)
-        ) as GitHubUser[];
-        return {
-          users: items,
-          totalResults: totalCount,
-          searchTerm: term,
-          index: this.findCurrentPageIdx(link),
-        };
-      })
+      .get<SearchUsersResponse>(url, { observe: 'response' })
+      .pipe(
+        map((res): PageResult => {
+          const body = res.body ?? { total_count: 0, items: [] };
+          const links =
+            body.total_count > 0 ? parseLinkHeader(res.headers.get('Link')) : ({} as LinkRels);
+          return {
+            users: body.items.map((i): GitHubUser => ({ login: i.login })),
+            totalResults: body.total_count,
+            searchTerm: term,
+            index: findCurrentPageIdx(links),
+          };
+        }),
       )
-      .subscribe((pr) => {
-        this.pageResultSubject.next(pr);
-        this.resultsCache = {...this.resultsCache, [url]: pr};
+      .subscribe({
+        next: (pr) => {
+          this.pageResultSubject.next(pr);
+          this.resultsCache = { ...this.resultsCache, [url]: pr };
+        },
+        error: () => undefined, // logged and handled (rate limit) by the interceptor
       });
-    }
+  }
 
-  private clearCache() {
+  private clearCache(): void {
     this.resultsCache = {};
-  }
-
-  private constructGithubUser(item): GitHubUser {
-    return {
-      login: item.login
-    };
-  }
-
-  private findCurrentPageIdx(link): number {
-    if (link === '') {
-      return 1;
-    } else {
-      if (link['next']) {
-        const idx = (
-          +link['next'].substring(
-            link['next'].indexOf('&page=') + '&page='.length
-          ) - 1
-        );
-        return idx;
-      } else {
-        // last page
-        const idx = (
-          +link['prev'].substring(
-            link['prev'].indexOf('&page=') + '&page='.length
-          ) + 1
-        );
-        return idx;
-      }
-    }
-  }
-
-  private parseLinkHeader(header) {
-    if (header.length === 0) {
-      return;
-    }
-    const parts = header.split(',');
-    const links = {};
-    parts.forEach((p) => {
-      const section = p.split(';');
-      const url = section[0].replace(/<(.*)>/, '$1').trim();
-      const name = section[1].replace(/rel="(.*)"/, '$1').trim();
-      links[name] = url;
-    });
-    return links;
   }
 }

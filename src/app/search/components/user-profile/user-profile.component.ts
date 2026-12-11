@@ -1,31 +1,26 @@
-import { Component, Input, OnChanges, SimpleChanges, OnInit, Inject } from '@angular/core';
+import { AsyncPipe } from '@angular/common';
+import { Component, computed, inject, input } from '@angular/core';
+import { toObservable } from '@angular/core/rxjs-interop';
+import { EMPTY, switchMap } from 'rxjs';
 import { UserProfileService } from './user-profile.service';
-import { Observable } from 'rxjs';
-import { DOCUMENT } from '@angular/common';
-import { GitHubUserProfile } from '../../models/userProfile';
 
 @Component({
   selector: 'app-user-profile',
+  imports: [AsyncPipe],
   templateUrl: './user-profile.component.html',
-  styleUrls: ['./user-profile.component.css']
+  styleUrl: './user-profile.component.css',
 })
-export class UserProfileComponent implements OnChanges {
+export class UserProfileComponent {
+  private readonly userProfileService = inject(UserProfileService);
 
-  @Input()
-  login: string;
-  profile$: Observable<GitHubUserProfile>;
+  readonly login = input.required<string>();
+  private readonly trimmedLogin = computed(() => this.login().trim());
 
-  constructor(private userProfileService: UserProfileService, @Inject(DOCUMENT) private document: Document) {}
+  readonly profile$ = toObservable(this.trimmedLogin).pipe(
+    switchMap((login) => (login ? this.userProfileService.fetchProfile(login) : EMPTY)),
+  );
 
-  ngOnChanges(changes: SimpleChanges) {
-    const { login } = changes;
-    if (login && login.currentValue) {
-      this.profile$ = this.userProfileService.fetchProfile(login.currentValue);
-    }
+  orNA(value: string | null | undefined): string {
+    return value ? value : 'N/A';
   }
-
-  navigateToGitHub(profileUrl: string) {
-    this.document.location.href = profileUrl;
-  }
-
 }

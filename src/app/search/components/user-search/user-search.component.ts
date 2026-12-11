@@ -1,33 +1,34 @@
-import { Component, ViewChild, ElementRef, OnInit } from '@angular/core';
+import { Component, OnInit, inject, signal } from '@angular/core';
+import { MatFormFieldModule } from '@angular/material/form-field';
+import { MatInputModule } from '@angular/material/input';
+import { RouterLink } from '@angular/router';
+import { UserListComponent } from '../user-list/user-list.component';
 import { UserSearchService } from './user-search.service';
-import { Router } from '@angular/router';
+
+export const MIN_TERM_LENGTH = 4;
 
 @Component({
   selector: 'app-user-search',
+  imports: [RouterLink, MatFormFieldModule, MatInputModule, UserListComponent],
   templateUrl: './user-search.component.html',
-  styleUrls: ['./user-search.component.css']
+  styleUrl: './user-search.component.css',
 })
 export class UserSearchComponent implements OnInit {
+  private readonly searchService = inject(UserSearchService);
 
-  @ViewChild('searchInput', { static: true }) input: ElementRef;
+  readonly term = signal('');
 
-  constructor(private router: Router, private searchService: UserSearchService) { }
-
-  ngOnInit() {
+  ngOnInit(): void {
     this.searchService.init();
   }
 
-  searchUser() {
-    const searchTerm = this.input.nativeElement.value;
-    this.searchService.search(searchTerm);
+  searchUser(): void {
+    if (this.isInputLongEnough()) {
+      this.searchService.search(this.term());
+    }
   }
 
   isInputLongEnough(): boolean {
-    return this.input.nativeElement.value.length >= 4;
+    return this.term().length >= MIN_TERM_LENGTH;
   }
-
-  goHome() {
-    this.router.navigate(['/']);
-  }
-
 }

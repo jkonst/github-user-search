@@ -1,14 +1,14 @@
 import { GitHubUser } from './user';
 
-export class GitHubUserProfile extends GitHubUser {
-    htmlUrl: string;
-    avatarUrl: string;
-    name: string;
-    company: string;
-    location: string;
-    followers: string;
-    following: string;
-    blog: string;
-    bio: string;
-    repos: string;
+export interface GitHubUserProfile extends GitHubUser {
+  htmlUrl: string;
+  avatarUrl: string;
+  name: string | null;
+  company: string | null;
+  location: string | null;
+  followers: number;
+  following: number;
+  blog: string | null;
+  bio: string | null;
+  repos: number;
 }

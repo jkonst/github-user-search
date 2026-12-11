@@ -1,47 +1,25 @@
-import { Component, OnInit, Input, OnChanges, SimpleChanges, OnDestroy } from '@angular/core';
-import { GitHubUser } from '../../models/user';
-import { MatTableDataSource } from '@angular/material/table';
-import { PageEvent } from '@angular/material/paginator';
-import { PageResult } from '../../models/pageResults';
-import { Observable, Subject } from 'rxjs';
-import { UserSearchService } from '../user-search/user-search.service';
-import { takeUntil } from 'rxjs/operators';
+import { AsyncPipe } from '@angular/common';
+import { Component, inject } from '@angular/core';
+import { MatCardModule } from '@angular/material/card';
+import { MatPaginatorModule, PageEvent } from '@angular/material/paginator';
+import { MatTableModule } from '@angular/material/table';
+import { UserProfileComponent } from '../user-profile/user-profile.component';
+import { PAGE_SIZE, UserSearchService } from '../user-search/user-search.service';
 
 @Component({
   selector: 'app-user-list',
+  imports: [AsyncPipe, MatCardModule, MatTableModule, MatPaginatorModule, UserProfileComponent],
   templateUrl: './user-list.component.html',
-  styleUrls: ['./user-list.component.css']
+  styleUrl: './user-list.component.css',
 })
-export class UserListComponent implements OnInit, OnDestroy {
+export class UserListComponent {
+  private readonly userSearchService = inject(UserSearchService);
 
-  private readonly destroy$ = new Subject();
-  pageResult$: Observable<PageResult>;
-  dataSource: MatTableDataSource<GitHubUser>;
-  displayedColumns: string[] = ['login'];
-  totalResults = 0;
-  index = 0;
-  searchTerm = '';
-  constructor(private userSearchService: UserSearchService) { }
+  readonly pageResult$ = this.userSearchService.pageResult$;
+  readonly displayedColumns = ['login'];
+  readonly pageSize = PAGE_SIZE;
 
-  ngOnInit() {
-    this.pageResult$ = this.userSearchService.pageResult$;
-    this.pageResult$.pipe(takeUntil(this.destroy$))
-    .subscribe(pageResult => {
-      this.dataSource = new MatTableDataSource(pageResult.users);
-      this.totalResults = pageResult.totalResults;
-      this.index = pageResult.index - 1;
-      this.searchTerm = pageResult.searchTerm;
-    });
+  getDifferentPage(event: PageEvent, searchTerm: string): void {
+    this.userSearchService.search(searchTerm, event.pageIndex + 1);
   }
-
-  getDifferentPage(event: PageEvent) {
-    const pageNo = event.pageIndex + 1;
-    this.userSearchService.search(this.searchTerm, pageNo.toString());
-  }
-
-  ngOnDestroy() {
-    this.destroy$.next();
-    this.destroy$.complete();
-  }
-
 }

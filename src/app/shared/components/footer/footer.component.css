@@ -1,18 +1,19 @@
 footer {
-    height: 32vh;
-    background-color: dimgray;
-    display: flex;
-    padding: 10px;
+  height: 32vh;
+  background-color: dimgray;
+  display: flex;
+  padding: 10px;
 }
-.container .text-right{
-    font-size: 16px;
+
+.container .text-end {
+  font-size: 16px;
 }
 
 .container a {
-    font-size: 16px;
+  font-size: 16px;
 }
 
 .container a:hover {
-    color: rgba(38, 1, 73, 0.63);
-    text-decoration: none;
+  color: rgba(38, 1, 73, 0.63);
+  text-decoration: none;
 }

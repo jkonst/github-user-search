@@ -1,52 +1,49 @@
-import { Observable, of } from 'rxjs';
-import { map, take, share } from 'rxjs/operators';
-import { Injectable } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
+import { Injectable, inject } from '@angular/core';
+import { Observable, map, of, share, take } from 'rxjs';
 import { GitHubUserProfile } from '../../models/userProfile';
 
-@Injectable({
-  providedIn: 'root',
-})
-export class UserProfileService {
-  private profileCache: { [key: string]: Observable<GitHubUserProfile> };
+interface GitHubUserResponse {
+  login: string;
+  avatar_url: string;
+  html_url: string;
+  name: string | null;
+  company: string | null;
+  location: string | null;
+  followers: number;
+  following: number;
+  blog: string | null;
+  bio: string | null;
+  public_repos: number;
+}
 
-  constructor(private http: HttpClient) {
-    this.profileCache = {};
-  }
+@Injectable({ providedIn: 'root' })
+export class UserProfileService {
+  private readonly http = inject(HttpClient);
+  private profileCache: Record<string, Observable<GitHubUserProfile>> = {};
 
   fetchProfile(login: string): Observable<GitHubUserProfile> {
-    const baseUrl = `https://api.github.com/users/${login}`;
-    if (this.existsInCache(baseUrl)) {
-      return this.profileCache[baseUrl];
-    } else {
-      return this.makeRequest(baseUrl);
-    }
+    const url = `https://api.github.com/users/${encodeURIComponent(login)}`;
+    return this.profileCache[url] ?? this.makeRequest(url);
   }
 
-  clearCache() {
+  clearCache(): void {
     this.profileCache = {};
-  }
-
-  private existsInCache(url: string): boolean {
-    return !!this.profileCache[url];
   }
 
   private makeRequest(url: string): Observable<GitHubUserProfile> {
-    const profile$ = this.http
-      .get(url, {
-        observe: 'response',
-      })
-      .pipe(
-        map((res) => this.constructProfile(res['body'])),
-        share()
-      );
-    profile$.pipe(take(1)).subscribe((p) => {
-      this.profileCache = { ...this.profileCache, [url]: of(p) };
+    const profile$ = this.http.get<GitHubUserResponse>(url).pipe(
+      map((body) => this.constructProfile(body)),
+      share(),
+    );
+    profile$.pipe(take(1)).subscribe({
+      next: (p) => (this.profileCache = { ...this.profileCache, [url]: of(p) }),
+      error: () => undefined, // handled by the interceptor / subscribers
     });
     return profile$;
   }
 
-  private constructProfile(body): GitHubUserProfile {
+  private constructProfile(body: GitHubUserResponse): GitHubUserProfile {
     return {
       login: body.login,
       avatarUrl: body.avatar_url,

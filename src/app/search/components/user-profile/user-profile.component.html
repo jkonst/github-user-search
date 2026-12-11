@@ -1,21 +1,23 @@
-<div *ngIf="(profile$ | async) as profile" class="profile-container" (click)="navigateToGitHub(profile.htmlUrl)">
+@if (profile$ | async; as profile) {
+  <a class="profile-container" [href]="profile.htmlUrl">
     <div class="picture-container">
-        <img class="github-pic" [src]="profile?.avatarUrl">
+      <img class="github-pic" [src]="profile.avatarUrl" [alt]="profile.login + ' avatar'" />
     </div>
     <div class="description-container">
-        <label>Name</label>
-        <span class="name">{{!profile.name || profile.name === '' ? 'N/A' : profile.name}}</span>
-        <label>Bio</label>
-        <span class="bio">{{!profile.bio || profile.bio === '' ? 'N/A' : profile.bio}}</span>
-        <label>Followers No</label>
-        <span class="followers">{{profile.followers}}</span>
-        <label>Following No</label>
-        <span class="following">{{profile.following}}</span>
-        <label>Repos No</label>
-        <span class="repos">{{profile.repos}}</span>
-        <label>Location</label>
-        <span class="location">{{!profile.location || profile.location === '' ? 'N/A' : profile.location}}</span>
-        <label>Company</label>
-        <span class="company">{{!profile.company || profile.company === '' ? 'N/A' : profile.company}}</span>
+      <span class="label">Name</span>
+      <span class="name">{{ orNA(profile.name) }}</span>
+      <span class="label">Bio</span>
+      <span class="bio">{{ orNA(profile.bio) }}</span>
+      <span class="label">Followers No</span>
+      <span class="followers">{{ profile.followers }}</span>
+      <span class="label">Following No</span>
+      <span class="following">{{ profile.following }}</span>
+      <span class="label">Repos No</span>
+      <span class="repos">{{ profile.repos }}</span>
+      <span class="label">Location</span>
+      <span class="location">{{ orNA(profile.location) }}</span>
+      <span class="label">Company</span>
+      <span class="company">{{ orNA(profile.company) }}</span>
     </div>
-</div>
+  </a>
+}

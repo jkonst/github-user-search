@@ -1,15 +1,30 @@
 <div class="home-wrapper">
-    <img src="../../../../assets/home.svg" (click)="goHome()" alt=""/>
+  <a routerLink="/" title="Home"><img src="assets/home.svg" alt="Home" /></a>
 </div>
 <div class="search-wrapper">
-    <div class="search-input-wrapper">
-        <mat-form-field class="search-bar" floatLabel="never" color="primary">
-            <input placeholder="search a user in github" matInput #searchInput autocomplete="off">
-        </mat-form-field>
-        <button type="button" class="btn btn-outline-secondary" (click)="searchUser()" [disabled]="!isInputLongEnough()" title="search term must be over 3 characters">Search</button>
-    </div>
-    <div class="search-results">
-        <app-user-list>
-        </app-user-list>
-    </div>
+  <div class="search-input-wrapper">
+    <mat-form-field class="search-bar" color="primary" subscriptSizing="dynamic">
+      <input
+        matInput
+        placeholder="search a user in github"
+        aria-label="Search GitHub users"
+        autocomplete="off"
+        #searchInput
+        [value]="term()"
+        (input)="term.set(searchInput.value)"
+      />
+    </mat-form-field>
+    <button
+      type="button"
+      class="btn btn-outline-secondary"
+      (click)="searchUser()"
+      [disabled]="!isInputLongEnough()"
+      title="search term must be over 3 characters"
+    >
+      Search
+    </button>
+  </div>
+  <div class="search-results">
+    <app-user-list />
+  </div>
 </div>
